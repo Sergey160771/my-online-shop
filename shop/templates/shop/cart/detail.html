@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="text-3xl font-bold text-gray-800 mb-6">
+        Моя корзина
+    </h2>
+
+    {% if cart_items %}
+    <div class="space-y-4">
+        {% for item in cart_items %}
+        <div class="border-b border-gray-200 pb-4">
+            <h3 class="text-xl font-semibold">
+                {{ item.name }}
+            </h3>
+
+            <p class="text-gray-600 mt-2">
+                Цена: {{ item.price|floatformat:2 }} ₽
+            </p>
+
+            <p class="text-gray-600">
+                Количество: {{ item.quantity }}
+            </p>
+            <form method="post" action="{% url 'shop:remove_from_cart' item.id %}" class="mt-3">
+                {% csrf_token %}
+                <button
+                        type="submit"
+                        class="text-red-600 hover:text-red-800 font-medium"
+                >
+                    Удалить
+                </button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+
+    <p class="text-2xl font-bold text-blue-600 mt-6">
+        Итого: {{ total_price|floatformat:2 }} ₽
+    </p>
+    {% else %}
+    <p class="text-gray-500">
+        Корзина пока пуста.
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

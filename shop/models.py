@@ -37,15 +37,16 @@ class Category(models.Model):
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
-        return reverse('category_detail', kwargs={'slug': self.slug})
+        return reverse('shop:category_detail', kwargs={'slug': self.slug})
 
 
-class Product(models.Model):
+class Product(models.Model):                     
     """Товар в каталоге."""
     category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='products')
-    name = models.CharField('Название', max_length=255)
+    name = models.CharField('Название', max_length=255)                   
     slug = models.SlugField('URL-адрес', max_length=260, unique=True)
     description = models.TextField(blank=True)
+    image = models.ImageField('Фотография', upload_to='products/', blank=True, null=True)
     price = models.DecimalField('Цена', max_digits=10, decimal_places=2)
     available = models.BooleanField('В наличии', default=True)
     created_at = models.DateTimeField(default=timezone.now)  # Вместо auto_now_add
@@ -67,8 +68,7 @@ class Product(models.Model):
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
-        return reverse('product_detail', kwargs={'slug': self.slug})
-
+        return reverse('shop:product_detail', kwargs={'slug': self.slug})
 
 class Order(models.Model):
     """Заказ покупателя."""
