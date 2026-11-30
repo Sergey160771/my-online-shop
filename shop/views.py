@@ -8,6 +8,12 @@ from decimal import Decimal, InvalidOperation
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.core.mail import send_mail
+from .forms.profile import (ProfileUpdateForm, EmailChangeRequestForm,)
+from urllib.parse import urlencode
+from django.core import signing
+from django.urls import reverse
+from django.contrib.auth import get_user_model
+from django.http import HttpResponseForbidden
 
 
 def product_list(request):
@@ -278,9 +284,80 @@ def register(request):
     })
 
 
+
+
+
 def profile(request):
     if not request.user.is_authenticated:
         return redirect('login')
+
+    profile_form = ProfileUpdateForm(instance=request.user)
+    email_form = EmailChangeRequestForm(user=request.user)
+
+    if request.method == 'POST':
+
+        # Сохранение имени и фамилии
+        if 'save_profile' in request.POST:
+            profile_form = ProfileUpdateForm(
+                request.POST,
+                instance=request.user
+            )
+
+            if profile_form.is_valid():
+                profile_form.save()
+
+                request.session['profile_message'] = (
+                    'Личные данные успешно обновлены.'
+                )
+
+                return redirect('shop:profile')
+
+        # Запрос на изменение Email
+        elif 'request_email_change' in request.POST:
+            email_form = EmailChangeRequestForm(
+                request.POST,
+                user=request.user
+            )
+
+            if email_form.is_valid():
+                new_email = email_form.cleaned_data['email']
+
+                token = signing.dumps(
+                    {
+                        'user_id': request.user.id,
+                        'old_email': request.user.email,
+                        'new_email': new_email,
+                    },
+                    salt='shop.email-change'
+                )
+
+                confirm_url = request.build_absolute_uri(
+                    f"{reverse('shop:confirm_email_change')}?"
+                    f"{urlencode({'token': token})}"
+                )
+
+                send_mail(
+                    subject='Подтверждение нового Email',
+                    message=(
+                        'Здравствуйте!\n\n'
+                        'Вы запросили изменение адреса электронной почты '
+                        'в нашем интернет-магазине.\n\n'
+                        'Для подтверждения нового адреса перейдите по ссылке:\n'
+                        f'{confirm_url}\n\n'
+                        'Ссылка действительна в течение одного часа.\n'
+                        'Если вы не запрашивали изменение Email, '
+                        'просто проигнорируйте это письмо.'
+                    ),
+                    from_email=None,
+                    recipient_list=[new_email],
+                    fail_silently=False,
+                )
+
+                request.session['profile_message'] = (
+                    f'Ссылка подтверждения отправлена на {new_email}.'
+                )
+
+                return redirect('shop:profile')
 
     orders = list(
         Order.objects.filter(
@@ -288,7 +365,6 @@ def profile(request):
         ).prefetch_related('items__product')
     )
 
-    # Получаем номера заказов, доступных для отмены
     cancellable_order_ids = [
         order.id
         for order in orders
@@ -299,10 +375,106 @@ def profile(request):
         'profile_user': request.user,
         'orders': orders,
         'cancellable_order_ids': cancellable_order_ids,
-        'profile_message': request.session.pop('profile_message', ''),
+        'profile_message': request.session.pop(
+            'profile_message', ''
+        ),
+        'profile_form': profile_form,
+        'email_form': email_form,
     }
 
     return render(request, 'shop/profile.html', context)
+
+
+
+
+def confirm_email_change(request):
+    if request.method not in ('GET', 'POST'):
+        from django.http import HttpResponseNotAllowed
+        return HttpResponseNotAllowed(['GET', 'POST'])
+
+    token = (
+        request.POST.get('token', '')
+        if request.method == 'POST'
+        else request.GET.get('token', '')
+    )
+
+    try:
+        data = signing.loads(
+            token,
+            salt='shop.email-change',
+            max_age=3600
+        )
+
+        user_id = data['user_id']
+        old_email = data['old_email']
+        new_email = data['new_email']
+
+    except (signing.BadSignature, KeyError, TypeError, ValueError):
+        request.session['profile_message'] = (
+            'Ссылка подтверждения недействительна или устарела.'
+        )
+        return redirect(
+            'shop:profile' if request.user.is_authenticated else 'login'
+        )
+
+    User = get_user_model()
+
+    user = User.objects.filter(
+        pk=user_id,
+        email=old_email
+    ).first()
+
+    if user is None:
+        request.session['profile_message'] = (
+            'Профиль изменился или ссылка уже использована.'
+        )
+        return redirect(
+            'shop:profile' if request.user.is_authenticated else 'login'
+        )
+
+    if (
+        request.user.is_authenticated
+        and request.user.pk != user.pk
+    ):
+        return HttpResponseForbidden(
+            'Эта ссылка предназначена для другого аккаунта.'
+        )
+
+    if User.objects.filter(
+        email__iexact=new_email
+    ).exclude(pk=user.pk).exists():
+
+        request.session['profile_message'] = (
+            'Этот Email уже используется другим пользователем.'
+        )
+        return redirect(
+            'shop:profile' if request.user.is_authenticated else 'login'
+        )
+
+    # При GET только показываем страницу подтверждения.
+    # Изменение Email выполняется исключительно через POST.
+    if request.method == 'GET':
+        return render(
+            request,
+            'shop/email/confirm.html',
+            {
+                'new_email': new_email,
+                'token': token,
+            }
+        )
+
+    # Сохраняем новый Email только после нажатия кнопки.
+    user.email = new_email
+    user.save(update_fields=['email'])
+
+    request.session['profile_message'] = (
+        'Адрес электронной почты успешно изменён!'
+    )
+
+    return redirect(
+        'shop:profile' if request.user.is_authenticated else 'login'
+    )
+
 
 
 def order_create(request):
@@ -378,6 +550,16 @@ def order_create(request):
                         if request.user.is_authenticated
                         else None
                     )
+
+                    # Для авторизованного покупателя используем
+                    # актуальный Email из личного кабинета
+                    if request.user.is_authenticated and request.user.email:
+                        order.email = request.user.email
+
+                    # Для авторизованного покупателя используем
+                    # актуальный Email из личного кабинета
+                    if request.user.is_authenticated and request.user.email:
+                        order.email = request.user.email
 
                     order.total_price = sum(
                         (
@@ -543,7 +725,11 @@ def cancel_order(request, order_id):
         order.status = 'CANCELLED'
         order.save(update_fields=['status'])
 
-    # Отправляем письмо об отмене заказа
+    # Используем актуальный Email из профиля покупателя
+    # Если он не указан, используем Email из заказа
+    recipient_email = request.user.email or order.email
+
+        # Отправляем письмо об отмене заказа
     send_mail(
         subject=f'Заказ № {order.id} отменён',
         message=(
@@ -554,7 +740,7 @@ def cancel_order(request, order_id):
             f'Спасибо, что воспользовались нашим магазином!'
         ),
         from_email=None,
-        recipient_list=[order.email],
+        recipient_list=[recipient_email],
     )
 
     # Показываем сообщение в личном кабинете
