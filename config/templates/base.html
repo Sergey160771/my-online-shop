@@ -19,7 +19,8 @@
             <a href="/">Мой магазин</a>
         </h1>
 
-        <nav class="flex gap-6 text-gray-600 font-medium">
+        <nav class="flex flex-wrap items-center gap-6 text-gray-600 font-medium">
+
             <a href="/" class="hover:text-blue-600 transition">
                 Главная
             </a>
@@ -27,9 +28,40 @@
             <a href="/categories/" class="hover:text-blue-600 transition">
                 Категории
             </a>
+
             <a href="{% url 'shop:cart_detail' %}" class="hover:text-blue-600 transition">
                 Корзина
             </a>
+
+            {% if user.is_authenticated %}
+
+            <span class="text-blue-600">
+        Привет, {{ user.username }}!
+    </span>
+
+            <a href="{% url 'shop:profile' %}" class="hover:text-blue-600 transition">
+                Личный кабинет
+            </a>
+
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="text-red-600 hover:text-red-800 font-medium">
+                    Выйти
+                </button>
+            </form>
+
+            {% else %}
+
+            <a href="{% url 'login' %}" class="hover:text-blue-600 transition">
+                Войти
+            </a>
+
+            <a href="{% url 'shop:register' %}" class="hover:text-blue-600 transition">
+                Регистрация
+            </a>
+
+            {% endif %}
+
         </nav>
 
     </div>

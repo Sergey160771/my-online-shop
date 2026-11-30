@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="max-w-md mx-auto bg-white rounded-xl shadow-sm p-8">
+
+    <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">
+        Регистрация
+    </h2>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="space-y-4">
+            {{ form.as_p }}
+        </div>
+
+        <button
+            type="submit"
+            class="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition"
+        >
+            Зарегистрироваться
+        </button>
+    </form>
+
+    <p class="mt-5 text-center text-gray-600">
+        Уже есть аккаунт?
+        <a href="{% url 'login' %}" class="text-blue-600 hover:underline">
+            Войти
+        </a>
+    </p>
+
+</div>
+
+{% endblock %}

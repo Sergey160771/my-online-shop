@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm p-6 md:p-8">
+
+    <!-- Подтверждение заказа -->
+    <div class="text-center mb-8">
+
+        <div class="text-6xl mb-4" style="color: #16a34a;">
+            ✓
+        </div>
+
+        <h1 class="text-3xl font-bold text-gray-900">
+            Заказ успешно оформлен!
+        </h1>
+
+        <p class="text-gray-600 mt-3">
+            Спасибо за покупку! Ваш заказ принят.
+        </p>
+
+    </div>
+
+    <!-- Номер заказа -->
+    <div class="bg-blue-50 rounded-xl p-5 mb-8">
+        <p class="text-gray-600">
+            Номер вашего заказа:
+        </p>
+
+        <p class="text-2xl font-bold text-blue-700 mt-1">
+            № {{ order.id }}
+        </p>
+
+        <p class="text-sm text-gray-500 mt-2">
+            Дата заказа:
+            {{ order.created_at|date:"d.m.Y H:i" }}
+        </p>
+    </div>
+
+    <!-- Информация о покупателе -->
+    <div class="mb-8">
+
+        <h2 class="text-xl font-bold text-gray-800 mb-4">
+            Информация о покупателе
+        </h2>
+
+        <div class="space-y-2 text-gray-700">
+
+            <p>
+                <strong>Имя:</strong>
+                {{ order.first_name }} {{ order.last_name }}
+            </p>
+
+            <p>
+                <strong>Email:</strong>
+                {{ order.email }}
+            </p>
+
+            <p>
+                <strong>Адрес доставки:</strong>
+                {{ order.address }}
+            </p>
+
+        </div>
+
+    </div>
+
+    <!-- Состав заказа -->
+    <div class="mb-8">
+
+        <h2 class="text-xl font-bold text-gray-800 mb-4">
+            Состав заказа
+        </h2>
+
+        <div class="space-y-4">
+
+
+            {% for item in order_items %}
+
+            <div class="border-b border-gray-200 pb-4">
+
+                <h3 class="font-semibold text-gray-900 text-lg">
+                    {{ item.product.name }}
+                </h3>
+
+                <p class="text-sm text-gray-600 mt-2">
+                    Цена за штуку: {{ item.price|floatformat:2 }} ₽
+                </p>
+
+                <p class="text-sm text-gray-600">
+                    Количество: {{ item.quantity }} шт.
+                </p>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    <!-- Итоговая сумма -->
+    <div class="border-t border-gray-200 pt-5">
+
+        <div class="flex justify-between items-center">
+
+            <span class="text-xl font-bold text-gray-800">
+                Итого:
+            </span>
+
+            <span class="text-2xl font-bold text-green-600">
+                {{ order.total_price|floatformat:2 }} ₽
+            </span>
+
+        </div>
+
+    </div>
+
+    <!-- Статус заказа -->
+    <div class="mt-6 text-center">
+
+        <p class="text-gray-600">
+            Статус заказа:
+            <span class="font-semibold text-blue-600">
+                {{ order.get_status_display }}
+            </span>
+        </p>
+
+    </div>
+
+    <!-- Возврат в каталог -->
+    <div class="mt-8 text-center">
+
+        <a
+                href="{% url 'shop:product_list' %}"
+                class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition"
+        >
+            Вернуться в магазин
+        </a>
+
+    </div>
+
+</div>
+
+{% endblock %}

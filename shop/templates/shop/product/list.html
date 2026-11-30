@@ -1,8 +1,10 @@
+
 {% extends "base.html" %}
 
 {% block content %}
 <section class="space-y-6">
 
+    <!-- Заголовок каталога -->
     <div>
         <p class="text-sm font-semibold uppercase tracking-wide text-blue-600">
             Каталог
@@ -17,58 +19,215 @@
         </p>
     </div>
 
+    <!-- Поиск, фильтрация и сортировка -->
+    <form method="get"
+          action="{% url 'shop:product_list' %}"
+          class="flex flex-col sm:flex-row gap-3">
+
+        <!-- Поиск по названию -->
+        <input
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Введите название товара..."
+            class="flex-1 rounded-lg border border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none"
+        >
+
+        <!-- Минимальная цена -->
+        <input
+            type="number"
+            name="min_price"
+            value="{{ min_price }}"
+            min="0"
+            step="0.01"
+            placeholder="Цена от"
+            class="w-full sm:w-32 rounded-lg border border-gray-300 px-4 py-3"
+        >
+
+        <!-- Максимальная цена -->
+        <input
+            type="number"
+            name="max_price"
+            value="{{ max_price }}"
+            min="0"
+            step="0.01"
+            placeholder="Цена до"
+            class="w-full sm:w-32 rounded-lg border border-gray-300 px-4 py-3"
+        >
+
+        <!-- Сортировка -->
+        <select
+            name="sort"
+            class="w-full sm:w-auto rounded-lg border border-gray-300 px-4 py-3"
+        >
+            <option value="date_desc"
+                {% if sort_by == 'date_desc' %}selected{% endif %}>
+                По дате добавления
+            </option>
+
+            <option value="price_asc"
+                {% if sort_by == 'price_asc' %}selected{% endif %}>
+                Сначала дешевле
+            </option>
+
+            <option value="price_desc"
+                {% if sort_by == 'price_desc' %}selected{% endif %}>
+                Сначала дороже
+            </option>
+        </select>
+
+        <!-- Кнопка поиска -->
+        <button
+            type="submit"
+            class="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700"
+        >
+            Найти
+        </button>
+
+        <!-- Сброс параметров -->
+        {% if search_query or min_price or max_price or sort_by != 'date_desc' %}
+            <a
+                href="{% url 'shop:product_list' %}"
+                class="rounded-lg bg-gray-200 px-6 py-3 text-center font-semibold text-gray-700 hover:bg-gray-300"
+            >
+                Сбросить
+            </a>
+        {% endif %}
+
+    </form>
+
+    <!-- Список товаров -->
     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 
         {% for product in products %}
 
-        <article
-                class="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <article
+                class="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+            >
 
-            <a href="{{ product.get_absolute_url }}" class="block">
+                <a href="{{ product.get_absolute_url }}" class="block">
 
-                {% if product.image %}
-               <div class="h-40 overflow-hidden bg-gray-50">
-                    <img
-                            src="{{ product.image.url }}"
-                            alt="{{ product.name }}"
-                           class="h-full w-full object-contain"
-                    >
-                </div>
-                {% else %}
-                <div class="flex aspect-square items-center justify-center bg-gray-100 text-gray-400">
-                    Нет изображения
-                </div>
-                {% endif %}
+                    <!-- Фотография товара -->
+                    {% if product.image %}
+                        <div class="h-40 overflow-hidden bg-gray-50">
+                            <img
+                                src="{{ product.image.url }}"
+                                alt="{{ product.name }}"
+                                class="h-full w-full object-contain"
+                            >
+                        </div>
+                    {% else %}
+                        <div class="flex aspect-square items-center justify-center bg-gray-100 text-gray-400">
+                            Нет изображения
+                        </div>
+                    {% endif %}
 
-                <div class="p-4">
-                    <h3 class="font-semibold text-gray-900 group-hover:text-blue-600">
-                        {{ product.name }}
-                    </h3>
+                    <!-- Информация о товаре -->
+                    <div class="p-4">
 
-                    <p class="mt-2 text-lg font-bold text-gray-900">
-                        {{ product.price }} ₽
-                    </p>
-                </div>
+                        <h3 class="font-semibold text-gray-900 group-hover:text-blue-600">
+                            {{ product.name }}
+                        </h3>
 
-            </a>
+                        <!-- Статус наличия и остатки -->
+                        {% if not product.available or product.stock <= 0 %}
 
-        </article>
+                            <span
+                                class="inline-block mt-2 font-semibold"
+                                style="color: #dc2626 !important;"
+                            >
+                                Нет в наличии
+                            </span>
+
+                        {% else %}
+
+                            <span
+                                class="inline-block mt-2 font-semibold"
+                                style="color: #16a34a !important;"
+                            >
+                                В наличии
+                            </span>
+
+                            {% if product.stock <= 3 %}
+                                <p
+                                    class="mt-2 text-sm font-semibold"
+                                    style="color: #d97706 !important;"
+                                >
+                                    Осталось {{ product.stock }} шт.
+                                </p>
+                            {% endif %}
+
+                        {% endif %}
+
+                        <!-- Цена -->
+                        <p class="mt-2 text-lg font-bold text-gray-900">
+                            {{ product.price }} ₽
+                        </p>
+
+                    </div>
+
+                </a>
+
+            </article>
 
         {% empty %}
 
-        <div class="col-span-full rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
-            <p class="text-lg font-semibold text-gray-900">
-                Товаров пока нет
-            </p>
+            <div class="col-span-full rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
 
-            <p class="mt-2 text-sm text-gray-500">
-                Скоро здесь появятся новые товары.
-            </p>
-        </div>
+                {% if search_query or min_price or max_price %}
+                    <p class="text-lg font-semibold text-gray-900">
+                        По вашему запросу товары не найдены.
+                    </p>
+
+                    <p class="mt-2 text-sm text-gray-500">
+                        Попробуйте изменить условия поиска или фильтрации.
+                    </p>
+                {% else %}
+                    <p class="text-lg font-semibold text-gray-900">
+                        Товаров пока нет
+                    </p>
+
+                    <p class="mt-2 text-sm text-gray-500">
+                        Скоро здесь появятся новые товары.
+                    </p>
+                {% endif %}
+
+            </div>
 
         {% endfor %}
 
     </div>
+
+    <!-- Постраничная навигация -->
+    {% if page_obj.has_other_pages %}
+
+        <div class="flex justify-center items-center gap-4 mt-8">
+
+            {% if page_obj.has_previous %}
+                <a
+                    href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.previous_page_number }}"
+                    class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
+                >
+                    Назад
+                </a>
+            {% endif %}
+
+            <span class="font-medium text-gray-700">
+                Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+                <a
+                    href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.next_page_number }}"
+                    class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
+                >
+                    Далее
+                </a>
+            {% endif %}
+
+        </div>
+
+    {% endif %}
 
 </section>
 {% endblock %}

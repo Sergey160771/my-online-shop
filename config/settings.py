@@ -11,9 +11,14 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 from pathlib import Path
 from decouple import config, Csv  # Импортируем config для чтения .env
+import os
+from dotenv import load_dotenv
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Загружаем настройки из файла .env
+load_dotenv(BASE_DIR / ".env", override=True)
 
 # SECRET_KEY мы теперь берем из .env
 SECRET_KEY = config('SECRET_KEY')
@@ -129,8 +134,32 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Настройки реальной почты Mail.ru
+
+
+
+MAILRU_EMAIL = os.environ.get('MAILRU_EMAIL', '')
+
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': 'smtp.mail.ru',
+            'port': 465,
+            'username': MAILRU_EMAIL,
+            'password': os.environ.get('MAILRU_SMTP_PASSWORD', ''),
+            'use_ssl': True,
+            'timeout': 20,
+        },
     },
 }
+
+
+
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/'
+
+# Настройки электронной почты
+
+
+DEFAULT_FROM_EMAIL = MAILRU_EMAIL

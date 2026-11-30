@@ -2,7 +2,7 @@ from django.db import models
 from django.urls import reverse
 from django.utils.text import slugify
 from django.utils import timezone
-
+from django.conf import settings
 
 class Category(models.Model):
     """Категория товаров. Иерархическая структура."""
@@ -42,14 +42,15 @@ class Category(models.Model):
 
 class Product(models.Model):                     
     """Товар в каталоге."""
-    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='products')
+    category = models.ForeignKey(Category, verbose_name='Категория', on_delete=models.CASCADE,related_name='products')
     name = models.CharField('Название', max_length=255)                   
     slug = models.SlugField('URL-адрес', max_length=260, unique=True)
     description = models.TextField(blank=True)
     image = models.ImageField('Фотография', upload_to='products/', blank=True, null=True)
     price = models.DecimalField('Цена', max_digits=10, decimal_places=2)
     available = models.BooleanField('В наличии', default=True)
-    created_at = models.DateTimeField(default=timezone.now)  # Вместо auto_now_add
+    stock = models.PositiveIntegerField('Количество на складе', default=10)
+    created_at = models.DateTimeField('Дата добавления',default=timezone.now)  # Вместо auto_now_add
     updated_at = models.DateTimeField(null=True, blank=True)  # Обновляется вручную в методах save()
 
     class Meta:
@@ -71,13 +72,23 @@ class Product(models.Model):
         return reverse('shop:product_detail', kwargs={'slug': self.slug})
 
 class Order(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orders',
+        verbose_name='Пользователь'
+    )
     """Заказ покупателя."""
     STATUS_CHOICES = [
         ('NEW', 'Новый'),
         ('PAID', 'Оплачен'),
         ('SHIPPED', 'Отправлен'),
         ('COMPLETED', 'Завершен'),
+        ('CANCELLED', 'Отменён'),
     ]
+
     status = models.CharField(choices=STATUS_CHOICES, default='NEW', max_length=10)
     first_name = models.CharField('Имя', max_length=100)
     last_name = models.CharField('Фамилия', max_length=100)
