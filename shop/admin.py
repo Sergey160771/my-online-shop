@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 from .models import Category, Product, Order, OrderItem
 from django.core.mail import send_mail
@@ -61,6 +60,8 @@ class OrderAdmin(admin.ModelAdmin):
             ).values_list('status', flat=True).first()
 
         super().save_model(request, obj, form, change)
+        # Запоминаем прежний статус для обработки отмены
+        obj._previous_status = old_status
 
         # Если статус не изменился, письмо не отправляем
         if old_status is None or old_status == obj.status:
@@ -103,6 +104,95 @@ class OrderAdmin(admin.ModelAdmin):
             ),
             robust=True,
         )
+
+
+    def save_related(self, request, form, formsets, change):
+        previous_status = getattr(
+            form.instance,
+            '_previous_status',
+            None
+        )
+
+        should_return_stock = (
+            change
+            and previous_status != 'CANCELLED'
+            and form.instance.status == 'CANCELLED'
+        )
+
+        items_to_return = None
+
+        with transaction.atomic():
+
+            # Сначала запоминаем исходные позиции заказа
+            if should_return_stock:
+                order = Order.objects.select_for_update().get(
+                    pk=form.instance.pk
+                )
+
+                if not order.stock_returned:
+                    items_to_return = list(
+                        OrderItem.objects.filter(
+                            order=order
+                        ).values_list('product_id', 'quantity')
+                    )
+
+            # Сохраняем связанные позиции заказа
+            super().save_related(
+                request, form, formsets, change
+            )
+
+            # Если возврат не требуется, завершаем обработку
+            if items_to_return is None:
+                return
+
+            # Повторно проверяем отметку возврата
+            order = Order.objects.select_for_update().get(
+                pk=form.instance.pk
+            )
+
+            if order.stock_returned:
+                return
+
+            # Получаем идентификаторы товаров
+            product_ids = sorted({
+                product_id
+                for product_id, quantity in items_to_return
+            })
+
+            # Блокируем товары на складе
+            products = Product.objects.select_for_update().filter(
+                id__in=product_ids
+            ).order_by('id')
+
+            products_by_id = {
+                product.id: product
+                for product in products
+            }
+
+            # Проверяем наличие всех товаров
+            missing_ids = set(product_ids) - set(products_by_id)
+
+            if missing_ids:
+                raise ValueError(
+                    f'Не найдены товары для возврата: {sorted(missing_ids)}'
+                )
+
+            # Возвращаем первоначальное количество товаров
+            for product_id, quantity in items_to_return:
+                product = products_by_id[product_id]
+                product.stock += quantity
+
+            # Сохраняем остатки
+            for product in products_by_id.values():
+                product.save(update_fields=['stock'])
+
+            # Фиксируем завершённый возврат
+            order.stock_returned = True
+            order.save(update_fields=['stock_returned'])
+
+            form.instance.stock_returned = True
+
+
 
 
 admin.site.register(OrderItem)

@@ -90,6 +90,8 @@ class Order(models.Model):
     ]
 
     status = models.CharField(choices=STATUS_CHOICES, default='NEW', max_length=10)
+    # Показывает, возвращены ли товары на склад
+    stock_returned = models.BooleanField('Товары возвращены на склад', default=False, editable=False)
     first_name = models.CharField('Имя', max_length=100)
     last_name = models.CharField('Фамилия', max_length=100)
     email = models.EmailField()

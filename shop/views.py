@@ -721,9 +721,14 @@ def cancel_order(request, order_id):
             product.stock += item.quantity
             product.save(update_fields=['stock'])
 
-        # Меняем статус заказа
+
+        # Меняем статус заказа и отмечаем возврат товаров
         order.status = 'CANCELLED'
-        order.save(update_fields=['status'])
+        order.stock_returned = True
+
+        order.save(
+            update_fields=['status', 'stock_returned']
+        )
 
     # Используем актуальный Email из профиля покупателя
     # Если он не указан, используем Email из заказа
